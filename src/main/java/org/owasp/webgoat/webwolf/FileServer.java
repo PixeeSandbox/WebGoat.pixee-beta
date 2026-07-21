@@ -75,8 +75,29 @@ public class FileServer {
     var user = (WebGoatUser) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     var destinationDir = new File(fileLocation, user.getUsername());
     destinationDir.mkdirs();
-    myFile.transferTo(new File(destinationDir, myFile.getOriginalFilename()));
-    log.debug("File saved to {}", new File(destinationDir, myFile.getOriginalFilename()));
+
+    String originalFilename = myFile.getOriginalFilename();
+    if (originalFilename == null
+        || originalFilename.isBlank()
+        || originalFilename.contains("/")
+        || originalFilename.contains("\\")
+        || originalFilename.contains("..")
+        || new File(originalFilename).isAbsolute()) {
+      return new ModelAndView(
+          new RedirectView("files", true),
+          new ModelMap().addAttribute("uploadSuccess", "File upload failed"));
+    }
+
+    var canonicalDestinationDir = destinationDir.getCanonicalFile();
+    var targetFile = new File(canonicalDestinationDir, originalFilename).getCanonicalFile();
+    if (!targetFile.getPath().startsWith(canonicalDestinationDir.getPath() + File.separator)) {
+      return new ModelAndView(
+          new RedirectView("files", true),
+          new ModelMap().addAttribute("uploadSuccess", "File upload failed"));
+    }
+
+    myFile.transferTo(targetFile);
+    log.debug("File saved to {}", targetFile);
 
     return new ModelAndView(
         new RedirectView("files", true),
